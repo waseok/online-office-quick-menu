@@ -159,7 +159,7 @@ function ToastMessage({ toast }: { toast: Toast }) {
 }
 
 function QuickBar() {
-  const { items, recent, ready, toast, setToast, visit } = useQuickMenuData();
+  const { items, recent, ready, toast, visit } = useQuickMenuData();
   const barRef = useRef<HTMLElement>(null);
   const [visibleCount, setVisibleCount] = useState(6);
   const displayed = useMemo(() => orderForDisplay(items), [items]);
@@ -179,17 +179,6 @@ function QuickBar() {
     return () => observer.disconnect();
   }, []);
 
-  const openManager = (mode?: "add") => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("manage", "1");
-    if (mode) url.searchParams.set("action", mode);
-    const popup = window.open(url.href, "wasuk-quick-menu-manager", "popup=yes,width=760,height=720,resizable=yes,scrollbars=yes");
-    if (!popup) {
-      setToast({ message: "관리창을 열 수 없어 현재 창에서 엽니다.", kind: "info" });
-      window.location.href = url.href;
-    }
-  };
-
   const hasMore = displayed.length > visibleCount || recent.length > 0;
 
   return (
@@ -208,8 +197,8 @@ function QuickBar() {
           ))}
         </div>
         <div className="bar-actions">
-          <button className="action-button primary" type="button" onClick={() => openManager("add")} aria-label="퀵메뉴 추가">＋ <span>추가</span></button>
-          <button className="action-button" type="button" onClick={() => openManager()} aria-label="전체 퀵메뉴 관리">{hasMore ? "더보기" : "관리"}<span aria-hidden="true">›</span></button>
+          <a className="action-button primary" href="?manage=1&action=add" target="_blank" rel="noopener noreferrer" aria-label="새 탭에서 퀵메뉴 추가">＋ <span>추가</span></a>
+          <a className="action-button" href="?manage=1" target="_blank" rel="noopener noreferrer" aria-label="새 탭에서 전체 퀵메뉴 관리">{hasMore ? "더보기" : "관리"}<span aria-hidden="true">›</span></a>
         </div>
       </section>
       <ToastMessage toast={toast} />
@@ -366,11 +355,21 @@ function Manager() {
     setToast({ message: `${merged.length}개의 메뉴를 저장했습니다.`, kind: "info" });
   };
 
+  const finishManaging = () => {
+    const quickMenuUrl = new URL(window.location.href);
+    quickMenuUrl.searchParams.delete("manage");
+    quickMenuUrl.searchParams.delete("action");
+    window.close();
+    window.setTimeout(() => {
+      if (!window.closed) window.location.replace(quickMenuUrl.href);
+    }, 120);
+  };
+
   const recentMenus = recent.map((entry) => ({ entry, item: items.find((item) => item.id === entry.id) })).filter((value): value is { entry: RecentItem; item: MenuItem } => Boolean(value.item));
 
   return (
     <main className="manager-shell">
-      <header className="manager-header"><div><span className="eyebrow">ONLINE OFFICE</span><h1><span aria-hidden="true">★</span> 나의 퀵메뉴</h1><p>자주 쓰는 페이지를 한곳에 모아 빠르게 여세요.</p></div><button className="save-button add-main" type="button" onClick={() => items.length < MAX_ITEMS ? setEditing(null) : setToast({ message: `최대 ${MAX_ITEMS}개까지 등록할 수 있습니다.`, kind: "error" })}>＋ 새 메뉴 추가</button></header>
+      <header className="manager-header"><div><span className="eyebrow">ONLINE OFFICE</span><h1><span aria-hidden="true">★</span> 나의 퀵메뉴</h1><p>자주 쓰는 페이지를 한곳에 모아 빠르게 여세요.</p></div><div className="manager-header-actions"><button className="secondary-button finish-button" type="button" onClick={finishManaging}>✓ 관리 마치기</button><button className="save-button add-main" type="button" onClick={() => items.length < MAX_ITEMS ? setEditing(null) : setToast({ message: `최대 ${MAX_ITEMS}개까지 등록할 수 있습니다.`, kind: "error" })}>＋ 새 메뉴 추가</button></div></header>
 
       <section className="manager-panel" aria-labelledby="all-menu-title">
         <div className="section-heading"><div><h2 id="all-menu-title">전체 메뉴</h2><p>{items.length} / {MAX_ITEMS}개 · 별표 메뉴가 위젯에 먼저 표시됩니다.</p></div><span className="drag-hint">☷ 손잡이를 끌어 순서 변경</span></div>

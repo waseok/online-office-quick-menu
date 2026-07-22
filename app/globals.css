@@ -34,13 +34,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(37, 99, 167,
 .chip-icon { flex: 0 0 auto; font-size: 15px; }
 .favorite-dot { flex: 0 0 auto; color: var(--gold); font-size: 9px; }
 .bar-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-.action-button { height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; border: 1px solid #c8d9eb; border-radius: 10px; background: #fff; color: var(--navy); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.action-button { height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; border: 1px solid #c8d9eb; border-radius: 10px; background: #fff; color: var(--navy); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .action-button:hover { background: var(--blue-soft); border-color: #91b7db; }
 .action-button.primary { border-color: transparent; background: var(--blue); color: #fff; }
 .action-button.primary:hover { background: var(--blue-strong); }
 
 .manager-shell { min-height: 100vh; padding: 36px clamp(18px, 5vw, 56px) 28px; background: radial-gradient(circle at 100% 0, #e4f1ff 0, transparent 35%), #f5f8fc; }
 .manager-header { max-width: 1040px; margin: 0 auto 22px; display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+.manager-header-actions { display: flex; align-items: center; gap: 8px; }
 .eyebrow { color: var(--blue); font-size: 10px; font-weight: 800; letter-spacing: .16em; }
 .manager-header h1 { margin: 5px 0 6px; color: var(--navy); font-size: clamp(25px, 4vw, 34px); letter-spacing: -.04em; }
 .manager-header h1 span { color: var(--gold); font-size: .72em; }
@@ -125,6 +126,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(37, 99, 167,
   .action-button span { display: none; }
   .manager-shell { padding: 24px 12px; }
   .manager-header { align-items: center; }
+  .manager-header-actions { flex-direction: column-reverse; align-items: stretch; }
+  .finish-button { min-height: 34px; }
   .manager-header p { display: none; }
   .manager-panel { padding: 16px 12px; border-radius: 14px; }
   .drag-hint { display: none; }
@@ -141,6 +144,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(37, 99, 167,
   .manager-header h1 { font-size: 22px; }
   .add-main { min-width: 48px; padding: 0 10px; font-size: 0; }
   .add-main::first-letter { font-size: 18px; }
+  .finish-button { padding: 0 9px; font-size: 10px; }
   .menu-row { grid-template-columns: 25px minmax(0, 1fr) 30px auto 36px 36px; }
   .edit-button, .delete-button { width: 36px; font-size: 10px; }
   .item-copy small { max-width: 155px; }
