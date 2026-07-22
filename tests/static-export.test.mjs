@@ -32,6 +32,8 @@ test("keeps compact management inside the Notion storage context", async () => {
   assert.match(page, /href="\?compact=manage"/);
   assert.doesNotMatch(page, /href="\?compact=(?:add|manage)"\s+target=/);
   assert.match(page, /function CompactManager/);
+  assert.match(page, /pendingDeleteId !== selectedItem\.id/);
+  assert.match(page, /삭제 확인/);
 });
 
 test("synchronizes browser state between the manager tab and Notion embed", async () => {
