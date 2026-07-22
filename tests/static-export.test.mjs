@@ -24,3 +24,11 @@ test("keeps the GitHub Pages base path in the production config", async () => {
   assert.match(workflow, /actions\/deploy-pages@v4/);
   assert.match(workflow, /path:\s*out/);
 });
+
+test("opens management in a new tab without replacing the Notion embed", async () => {
+  const page = await readFile(new URL("app/page.tsx", projectRoot), "utf8");
+
+  assert.match(page, /href="\?manage=1&action=add"\s+target="_blank"/);
+  assert.match(page, /href="\?manage=1"\s+target="_blank"/);
+  assert.doesNotMatch(page, /window\.location\.href\s*=\s*url\.href/);
+});
