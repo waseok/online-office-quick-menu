@@ -24,6 +24,10 @@ const STORAGE_KEYS = {
   recentItems: "wasuk_quick_menu_recent_v1",
   settings: "wasuk_quick_menu_settings_v1",
 };
+const MESSAGE_TYPES = {
+  requestState: "wasuk-quick-menu:request-state",
+  syncState: "wasuk-quick-menu:sync-state",
+} as const;
 
 const emptyDraft = { title: "", url: "", icon: "🔗", favorite: true };
 
@@ -38,6 +42,12 @@ function isMenuItem(value: unknown): value is MenuItem {
     typeof item.favorite === "boolean" &&
     typeof item.order === "number"
   );
+}
+
+function isRecentItem(value: unknown): value is RecentItem {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Partial<RecentItem>;
+  return typeof item.id === "string" && typeof item.visitedAt === "string";
 }
 
 function normalizeUrl(raw: string) {
@@ -74,10 +84,7 @@ function readRecent(): RecentItem[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentItems) ?? "[]");
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is RecentItem =>
-        Boolean(item) && typeof item === "object" && typeof item.id === "string" && typeof item.visitedAt === "string",
-    ).slice(0, MAX_RECENT);
+    return parsed.filter(isRecentItem).slice(0, MAX_RECENT);
   } catch (error) {
     console.error("최근 방문 데이터를 복구했습니다.", error);
     return [];
@@ -86,6 +93,14 @@ function readRecent(): RecentItem[] {
 
 function writeStorage(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value));
+}
+
+function notifyOpener(items: MenuItem[], recent: RecentItem[]) {
+  if (!window.opener || window.opener === window || window.opener.closed) return;
+  window.opener.postMessage(
+    { type: MESSAGE_TYPES.syncState, items, recent },
+    window.location.origin,
+  );
 }
 
 function orderForDisplay(items: MenuItem[]) {
@@ -106,8 +121,41 @@ function useQuickMenuData() {
       if (!event.key || event.key === STORAGE_KEYS.menuItems) setItems(readItems());
       if (!event.key || event.key === STORAGE_KEYS.recentItems) setRecent(readRecent());
     };
+    const syncWindows = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || !event.data || typeof event.data !== "object") return;
+      const message = event.data as { type?: unknown; items?: unknown; recent?: unknown };
+
+      if (message.type === MESSAGE_TYPES.requestState) {
+        const sourceWindow = event.source as Window | null;
+        sourceWindow?.postMessage(
+          { type: MESSAGE_TYPES.syncState, items: readItems(), recent: readRecent() },
+          window.location.origin,
+        );
+        return;
+      }
+
+      if (message.type !== MESSAGE_TYPES.syncState || !Array.isArray(message.items) || !Array.isArray(message.recent)) return;
+      const syncedItems = message.items.filter(isMenuItem).slice(0, MAX_ITEMS).map((item, order) => ({ ...item, order }));
+      const validIds = new Set(syncedItems.map((item) => item.id));
+      const syncedRecent = message.recent.filter(isRecentItem).filter((entry) => validIds.has(entry.id)).slice(0, MAX_RECENT);
+      try {
+        writeStorage(STORAGE_KEYS.menuItems, syncedItems);
+        writeStorage(STORAGE_KEYS.recentItems, syncedRecent);
+      } catch (error) {
+        console.error("관리창의 퀵메뉴 상태를 저장하지 못했습니다.", error);
+      }
+      setItems(syncedItems);
+      setRecent(syncedRecent);
+    };
     window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
+    window.addEventListener("message", syncWindows);
+    if (window.opener && window.opener !== window) {
+      window.opener.postMessage({ type: MESSAGE_TYPES.requestState }, window.location.origin);
+    }
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("message", syncWindows);
+    };
   }, []);
 
   useEffect(() => {
@@ -125,6 +173,7 @@ function useQuickMenuData() {
       const nextRecent = recent.filter((item) => validIds.has(item.id));
       writeStorage(STORAGE_KEYS.recentItems, nextRecent);
       setRecent(nextRecent);
+      notifyOpener(normalized, nextRecent);
       return true;
     } catch (error) {
       console.error("퀵메뉴를 저장하지 못했습니다.", error);
@@ -138,6 +187,7 @@ function useQuickMenuData() {
     try {
       writeStorage(STORAGE_KEYS.recentItems, next);
       setRecent(next);
+      notifyOpener(items, next);
     } catch (error) {
       console.error("최근 방문을 저장하지 못했습니다.", error);
     }
@@ -197,8 +247,8 @@ function QuickBar() {
           ))}
         </div>
         <div className="bar-actions">
-          <a className="action-button primary" href="?manage=1&action=add" target="_blank" rel="noopener noreferrer" aria-label="새 탭에서 퀵메뉴 추가">＋ <span>추가</span></a>
-          <a className="action-button" href="?manage=1" target="_blank" rel="noopener noreferrer" aria-label="새 탭에서 전체 퀵메뉴 관리">{hasMore ? "더보기" : "관리"}<span aria-hidden="true">›</span></a>
+          <a className="action-button primary" href="?manage=1&action=add" target="wasukQuickMenuManager" aria-label="새 탭에서 퀵메뉴 추가">＋ <span>추가</span></a>
+          <a className="action-button" href="?manage=1" target="wasukQuickMenuManager" aria-label="새 탭에서 전체 퀵메뉴 관리">{hasMore ? "더보기" : "관리"}<span aria-hidden="true">›</span></a>
         </div>
       </section>
       <ToastMessage toast={toast} />
