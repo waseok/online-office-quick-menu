@@ -37,6 +37,7 @@ test("keeps compact management inside the Notion storage context", async () => {
 
   const styles = await readFile(new URL("app/globals.css", projectRoot), "utf8");
   assert.doesNotMatch(styles, /\.compact-manage \.compact-delete\s*\{\s*display:\s*none/);
+  assert.match(styles, /\.embed-shell[^}]*align-items:\s*flex-end/);
 });
 
 test("synchronizes browser state between the manager tab and Notion embed", async () => {
