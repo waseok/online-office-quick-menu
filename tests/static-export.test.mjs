@@ -32,8 +32,11 @@ test("keeps compact management inside the Notion storage context", async () => {
   assert.match(page, /href="\?compact=manage"/);
   assert.doesNotMatch(page, /href="\?compact=(?:add|manage)"\s+target=/);
   assert.match(page, /function CompactManager/);
-  assert.match(page, /pendingDeleteId !== selectedItem\.id/);
-  assert.match(page, /삭제 확인/);
+  assert.doesNotMatch(page, /pendingDeleteId|window\.confirm\(`‘\$\{selectedItem\.title\}/);
+  assert.match(page, /onClick=\{deleteSelected\}>삭제<\/button>/);
+
+  const styles = await readFile(new URL("app/globals.css", projectRoot), "utf8");
+  assert.doesNotMatch(styles, /\.compact-manage \.compact-delete\s*\{\s*display:\s*none/);
 });
 
 test("synchronizes browser state between the manager tab and Notion embed", async () => {

@@ -57,7 +57,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(37, 99, 167,
 .compact-save { border-color: var(--blue); background: var(--blue); color: #fff; }
 .compact-save:hover { background: var(--blue-strong); }
 .compact-delete { color: var(--danger); }
-.compact-delete.confirming { color: #fff; background: var(--danger); }
 
 .manager-shell { min-height: 100vh; padding: 36px clamp(18px, 5vw, 56px) 28px; background: radial-gradient(circle at 100% 0, #e4f1ff 0, transparent 35%), #f5f8fc; }
 .manager-header { max-width: 1040px; margin: 0 auto 22px; display: flex; align-items: end; justify-content: space-between; gap: 20px; }
@@ -167,7 +166,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(37, 99, 167,
 @media (max-width: 430px) {
   .action-button { padding: 0 8px; }
   .compact-url-input { flex-basis: 120px; }
-  .compact-manage .compact-star, .compact-manage .compact-delete { display: none; }
+  .compact-manage .compact-star { display: none; }
   .compact-control { font-size: 10px; padding: 0 6px; }
   .manager-header h1 { font-size: 22px; }
   .add-main { min-width: 48px; padding: 0 10px; font-size: 0; }

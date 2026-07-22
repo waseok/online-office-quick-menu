@@ -261,17 +261,12 @@ function CompactManager({ initialMode }: { initialMode: "add" | "manage" }) {
   const [selectedId, setSelectedId] = useState("");
   const [editingId, setEditingId] = useState<string | null>(initialMode === "add" ? "new" : null);
   const [draft, setDraft] = useState(emptyDraft);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const selectedItem = items.find((item) => item.id === selectedId) ?? items[0];
 
   useEffect(() => {
     if (!selectedId && items[0]) setSelectedId(items[0].id);
   }, [items, selectedId]);
-
-  useEffect(() => {
-    setPendingDeleteId(null);
-  }, [selectedId]);
 
   const returnToQuickMenu = () => {
     const url = new URL(window.location.href);
@@ -328,14 +323,8 @@ function CompactManager({ initialMode }: { initialMode: "add" | "manage" }) {
 
   const deleteSelected = () => {
     if (!selectedItem) return;
-    if (pendingDeleteId !== selectedItem.id) {
-      setPendingDeleteId(selectedItem.id);
-      setToast({ message: `‘${selectedItem.title}’을 삭제하려면 삭제 확인을 눌러 주세요.`, kind: "info" });
-      return;
-    }
     const next = items.filter((item) => item.id !== selectedItem.id);
     if (persistItems(next)) {
-      setPendingDeleteId(null);
       setSelectedId(next[0]?.id ?? "");
       setToast({ message: "메뉴를 삭제했습니다.", kind: "info" });
     }
@@ -373,7 +362,7 @@ function CompactManager({ initialMode }: { initialMode: "add" | "manage" }) {
             <button className="compact-control" type="button" onClick={() => moveSelected(-1)} aria-label="위로 이동">↑</button>
             <button className="compact-control" type="button" onClick={() => moveSelected(1)} aria-label="아래로 이동">↓</button>
             <button className="compact-control" type="button" onClick={beginEdit}>수정</button>
-            <button className={`compact-control compact-delete ${pendingDeleteId === selectedItem?.id ? "confirming" : ""}`} type="button" onClick={deleteSelected}>{pendingDeleteId === selectedItem?.id ? "삭제 확인" : "삭제"}</button>
+            <button className="compact-control compact-delete" type="button" onClick={deleteSelected}>삭제</button>
           </>
         )}
         <button className="compact-control compact-save" type="button" onClick={beginAdd}>＋ 추가</button>
