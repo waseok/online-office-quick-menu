@@ -247,9 +247,124 @@ function QuickBar() {
           ))}
         </div>
         <div className="bar-actions">
-          <a className="action-button primary" href="?manage=1&action=add" target="wasukQuickMenuManager" aria-label="새 탭에서 퀵메뉴 추가">＋ <span>추가</span></a>
-          <a className="action-button" href="?manage=1" target="wasukQuickMenuManager" aria-label="새 탭에서 전체 퀵메뉴 관리">{hasMore ? "더보기" : "관리"}<span aria-hidden="true">›</span></a>
+          <a className="action-button primary" href="?compact=add" aria-label="현재 노션 퀵메뉴에 추가">＋ <span>추가</span></a>
+          <a className="action-button" href="?compact=manage" aria-label="현재 노션 퀵메뉴 관리">{hasMore ? "더보기" : "관리"}<span aria-hidden="true">›</span></a>
         </div>
+      </section>
+      <ToastMessage toast={toast} />
+    </main>
+  );
+}
+
+function CompactManager({ initialMode }: { initialMode: "add" | "manage" }) {
+  const { items, ready, toast, setToast, persistItems } = useQuickMenuData();
+  const [selectedId, setSelectedId] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(initialMode === "add" ? "new" : null);
+  const [draft, setDraft] = useState(emptyDraft);
+
+  const selectedItem = items.find((item) => item.id === selectedId) ?? items[0];
+
+  useEffect(() => {
+    if (!selectedId && items[0]) setSelectedId(items[0].id);
+  }, [items, selectedId]);
+
+  const returnToQuickMenu = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("compact");
+    url.searchParams.delete("manage");
+    url.searchParams.delete("action");
+    window.location.replace(url.href);
+  };
+
+  const beginAdd = () => {
+    if (items.length >= MAX_ITEMS) {
+      setToast({ message: `최대 ${MAX_ITEMS}개까지 등록할 수 있습니다.`, kind: "error" });
+      return;
+    }
+    setDraft(emptyDraft);
+    setEditingId("new");
+  };
+
+  const beginEdit = () => {
+    if (!selectedItem) return;
+    setDraft({ title: selectedItem.title, url: selectedItem.url, icon: selectedItem.icon, favorite: selectedItem.favorite });
+    setEditingId(selectedItem.id);
+  };
+
+  const saveCompact = (event: FormEvent) => {
+    event.preventDefault();
+    const title = draft.title.trim();
+    const url = normalizeUrl(draft.url);
+    if (!title) return setToast({ message: "메뉴 이름을 입력해 주세요.", kind: "error" });
+    if (!url) return setToast({ message: "올바른 웹 주소를 입력해 주세요.", kind: "error" });
+    if (items.some((item) => item.id !== editingId && normalizeUrl(item.url) === url)) return setToast({ message: "이미 등록된 주소입니다.", kind: "error" });
+
+    const now = new Date().toISOString();
+    const next = editingId === "new"
+      ? [...items, { ...draft, title, url, icon: draft.icon.trim() || "🔗", id: newId(), order: items.length, createdAt: now, updatedAt: now }]
+      : items.map((item) => item.id === editingId ? { ...item, ...draft, title, url, icon: draft.icon.trim() || "🔗", updatedAt: now } : item);
+    if (persistItems(next)) returnToQuickMenu();
+  };
+
+  const moveSelected = (direction: -1 | 1) => {
+    if (!selectedItem) return;
+    const index = items.findIndex((item) => item.id === selectedItem.id);
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= items.length) return;
+    const next = [...items];
+    [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+    persistItems(next);
+  };
+
+  const toggleSelectedFavorite = () => {
+    if (!selectedItem) return;
+    persistItems(items.map((item) => item.id === selectedItem.id ? { ...item, favorite: !item.favorite, updatedAt: new Date().toISOString() } : item));
+  };
+
+  const deleteSelected = () => {
+    if (!selectedItem || !window.confirm(`‘${selectedItem.title}’ 메뉴를 삭제할까요?`)) return;
+    const next = items.filter((item) => item.id !== selectedItem.id);
+    persistItems(next);
+    setSelectedId(next[0]?.id ?? "");
+  };
+
+  if (editingId) {
+    return (
+      <main className="embed-shell compact-shell">
+        <form className="compact-bar compact-form" onSubmit={saveCompact} noValidate>
+          <strong className="compact-title">{editingId === "new" ? "메뉴 추가" : "메뉴 수정"}</strong>
+          <label className="visually-hidden" htmlFor="compact-icon">아이콘</label>
+          <input id="compact-icon" className="compact-icon-input" value={draft.icon} maxLength={8} onChange={(event) => setDraft({ ...draft, icon: event.target.value })} placeholder="🔗" />
+          <label className="visually-hidden" htmlFor="compact-title">메뉴 이름</label>
+          <input id="compact-title" className="compact-name-input" value={draft.title} maxLength={30} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="메뉴 이름" autoFocus />
+          <label className="visually-hidden" htmlFor="compact-url">웹 주소</label>
+          <input id="compact-url" className="compact-url-input" value={draft.url} inputMode="url" onChange={(event) => setDraft({ ...draft, url: event.target.value })} placeholder="https://www.notion.so/..." />
+          <button className={`compact-control compact-star ${draft.favorite ? "active" : ""}`} type="button" onClick={() => setDraft({ ...draft, favorite: !draft.favorite })} aria-label={draft.favorite ? "즐겨찾기 해제" : "즐겨찾기 설정"}>{draft.favorite ? "★" : "☆"}</button>
+          <button className="compact-control compact-save" type="submit">저장</button>
+          <button className="compact-control" type="button" onClick={initialMode === "add" ? returnToQuickMenu : () => setEditingId(null)}>취소</button>
+        </form>
+        <ToastMessage toast={toast} />
+      </main>
+    );
+  }
+
+  return (
+    <main className="embed-shell compact-shell">
+      <section className="compact-bar compact-manage" aria-label="퀵메뉴 간편 관리">
+        <strong className="compact-title">메뉴 관리</strong>
+        {!ready ? <span className="compact-empty">불러오는 중…</span> : items.length === 0 ? <span className="compact-empty">등록된 메뉴가 없습니다.</span> : (
+          <>
+            <label className="visually-hidden" htmlFor="compact-menu-select">관리할 메뉴</label>
+            <select id="compact-menu-select" value={selectedItem?.id ?? ""} onChange={(event) => setSelectedId(event.target.value)}>{items.map((item) => <option key={item.id} value={item.id}>{item.icon} {item.title}</option>)}</select>
+            <button className={`compact-control compact-star ${selectedItem?.favorite ? "active" : ""}`} type="button" onClick={toggleSelectedFavorite} aria-label="즐겨찾기 전환">{selectedItem?.favorite ? "★" : "☆"}</button>
+            <button className="compact-control" type="button" onClick={() => moveSelected(-1)} aria-label="위로 이동">↑</button>
+            <button className="compact-control" type="button" onClick={() => moveSelected(1)} aria-label="아래로 이동">↓</button>
+            <button className="compact-control" type="button" onClick={beginEdit}>수정</button>
+            <button className="compact-control compact-delete" type="button" onClick={deleteSelected}>삭제</button>
+          </>
+        )}
+        <button className="compact-control compact-save" type="button" onClick={beginAdd}>＋ 추가</button>
+        <button className="compact-control" type="button" onClick={returnToQuickMenu}>완료</button>
       </section>
       <ToastMessage toast={toast} />
     </main>
@@ -450,7 +565,15 @@ function Manager() {
 }
 
 export default function Home() {
-  const [manager, setManager] = useState(false);
-  useEffect(() => setManager(new URLSearchParams(window.location.search).get("manage") === "1"), []);
-  return manager ? <Manager /> : <QuickBar />;
+  const [view, setView] = useState<"quick" | "manager" | "compact-add" | "compact-manage">("quick");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("manage") === "1") setView("manager");
+    else if (params.get("compact") === "add") setView("compact-add");
+    else if (params.get("compact") === "manage") setView("compact-manage");
+  }, []);
+  if (view === "manager") return <Manager />;
+  if (view === "compact-add") return <CompactManager initialMode="add" />;
+  if (view === "compact-manage") return <CompactManager initialMode="manage" />;
+  return <QuickBar />;
 }
