@@ -25,12 +25,13 @@ test("keeps the GitHub Pages base path in the production config", async () => {
   assert.match(workflow, /path:\s*out/);
 });
 
-test("opens management in a new tab without replacing the Notion embed", async () => {
+test("keeps compact management inside the Notion storage context", async () => {
   const page = await readFile(new URL("app/page.tsx", projectRoot), "utf8");
 
-  assert.match(page, /href="\?manage=1&action=add"\s+target="wasukQuickMenuManager"/);
-  assert.match(page, /href="\?manage=1"\s+target="wasukQuickMenuManager"/);
-  assert.doesNotMatch(page, /window\.location\.href\s*=\s*url\.href/);
+  assert.match(page, /href="\?compact=add"/);
+  assert.match(page, /href="\?compact=manage"/);
+  assert.doesNotMatch(page, /href="\?compact=(?:add|manage)"\s+target=/);
+  assert.match(page, /function CompactManager/);
 });
 
 test("synchronizes browser state between the manager tab and Notion embed", async () => {
