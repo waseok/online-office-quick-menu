@@ -28,7 +28,16 @@ test("keeps the GitHub Pages base path in the production config", async () => {
 test("opens management in a new tab without replacing the Notion embed", async () => {
   const page = await readFile(new URL("app/page.tsx", projectRoot), "utf8");
 
-  assert.match(page, /href="\?manage=1&action=add"\s+target="_blank"/);
-  assert.match(page, /href="\?manage=1"\s+target="_blank"/);
+  assert.match(page, /href="\?manage=1&action=add"\s+target="wasukQuickMenuManager"/);
+  assert.match(page, /href="\?manage=1"\s+target="wasukQuickMenuManager"/);
   assert.doesNotMatch(page, /window\.location\.href\s*=\s*url\.href/);
+});
+
+test("synchronizes browser state between the manager tab and Notion embed", async () => {
+  const page = await readFile(new URL("app/page.tsx", projectRoot), "utf8");
+
+  assert.match(page, /wasuk-quick-menu:request-state/);
+  assert.match(page, /wasuk-quick-menu:sync-state/);
+  assert.match(page, /event\.origin !== window\.location\.origin/);
+  assert.match(page, /window\.opener\.postMessage/);
 });
