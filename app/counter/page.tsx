@@ -9,7 +9,7 @@ export default function CounterEmbedPage() {
       style={{
         width: "100%",
         height: "100vh",
-        minHeight: "160px",
+        minHeight: "56px",
         overflow: "hidden",
       }}
     >
