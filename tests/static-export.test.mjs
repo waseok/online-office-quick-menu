@@ -48,3 +48,15 @@ test("synchronizes browser state between the manager tab and Notion embed", asyn
   assert.match(page, /event\.origin !== window\.location\.origin/);
   assert.match(page, /window\.opener\.postMessage/);
 });
+
+test("loads today's Waesok Elementary School meal from NEIS", async () => {
+  const page = await readFile(new URL("app/page.tsx", projectRoot), "utf8");
+  const styles = await readFile(new URL("app/globals.css", projectRoot), "utf8");
+
+  assert.match(page, /NEIS_OFFICE_CODE = "J10"/);
+  assert.match(page, /NEIS_SCHOOL_CODE = "7681108"/);
+  assert.match(page, /open\.neis\.go\.kr\/hub\/mealServiceDietInfo/);
+  assert.match(page, /function MealBar/);
+  assert.match(page, /<MealBar \/>/);
+  assert.match(styles, /@media \(min-height: 94px\)[^{]*\{\s*\.meal-bar\s*\{\s*display:\s*flex/);
+});
