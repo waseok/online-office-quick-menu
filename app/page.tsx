@@ -15,14 +15,24 @@ type MenuItem = {
 
 type RecentItem = { id: string; visitedAt: string };
 type Toast = { message: string; kind: "info" | "error" } | null;
+type MealInfo = { date: string; dishes: string[]; calories: string };
+type MealState =
+  | { status: "loading" }
+  | { status: "ready"; meal: MealInfo }
+  | { status: "empty" }
+  | { status: "error" };
 
 const MAX_ITEMS = 10;
 const MAX_RECENT = 5;
+const MEAL_CACHE_HOURS = 6;
+const NEIS_OFFICE_CODE = "J10";
+const NEIS_SCHOOL_CODE = "7681108";
 const DEFAULT_MENU_ITEMS: MenuItem[] = [];
 const STORAGE_KEYS = {
   menuItems: "wasuk_quick_menu_items_v1",
   recentItems: "wasuk_quick_menu_recent_v1",
   settings: "wasuk_quick_menu_settings_v1",
+  mealCache: "wasuk_quick_menu_meal_v1",
 };
 const MESSAGE_TYPES = {
   requestState: "wasuk-quick-menu:request-state",
@@ -105,6 +115,135 @@ function notifyOpener(items: MenuItem[], recent: RecentItem[]) {
 
 function orderForDisplay(items: MenuItem[]) {
   return [...items].sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.order - b.order);
+}
+
+function getSeoulDateKey() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}${values.month}${values.day}`;
+}
+
+function cleanDishNames(raw: string) {
+  return raw
+    .split(/<br\s*\/?>/i)
+    .map((dish) => dish.replace(/<[^>]+>/g, "").replace(/\s*\([\d.\s]+\)\s*$/, "").trim())
+    .filter(Boolean);
+}
+
+function readMealResponse(value: unknown): MealInfo | null {
+  if (!value || typeof value !== "object") return null;
+  const sections = (value as { mealServiceDietInfo?: unknown }).mealServiceDietInfo;
+  if (!Array.isArray(sections)) return null;
+  const rowSection = sections.find((section) => {
+    if (!section || typeof section !== "object") return false;
+    return Array.isArray((section as { row?: unknown }).row);
+  }) as { row?: unknown[] } | undefined;
+  const row = rowSection?.row?.[0];
+  if (!row || typeof row !== "object") return null;
+  const meal = row as { MLSV_YMD?: unknown; DDISH_NM?: unknown; CAL_INFO?: unknown };
+  if (typeof meal.MLSV_YMD !== "string" || typeof meal.DDISH_NM !== "string") return null;
+  return {
+    date: meal.MLSV_YMD,
+    dishes: cleanDishNames(meal.DDISH_NM),
+    calories: typeof meal.CAL_INFO === "string" ? meal.CAL_INFO : "",
+  };
+}
+
+function MealBar() {
+  const [mealState, setMealState] = useState<MealState>({ status: "loading" });
+  const [dateLabel, setDateLabel] = useState("");
+
+  useEffect(() => {
+    const dateKey = getSeoulDateKey();
+    setDateLabel(new Intl.DateTimeFormat("ko-KR", {
+      timeZone: "Asia/Seoul",
+      month: "numeric",
+      day: "numeric",
+      weekday: "short",
+    }).format(new Date()));
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(STORAGE_KEYS.mealCache) ?? "null") as {
+        date?: unknown;
+        savedAt?: unknown;
+        meal?: unknown;
+      } | null;
+      if (
+        cached?.date === dateKey &&
+        typeof cached.savedAt === "number" &&
+        Date.now() - cached.savedAt < MEAL_CACHE_HOURS * 60 * 60 * 1000
+      ) {
+        if (cached.meal === null) {
+          setMealState({ status: "empty" });
+          return;
+        } else {
+          const meal = readMealResponse({ mealServiceDietInfo: [{ row: [cached.meal] }] });
+          if (meal) {
+            setMealState({ status: "ready", meal });
+            return;
+          }
+        }
+      }
+    } catch {
+      localStorage.removeItem(STORAGE_KEYS.mealCache);
+    }
+
+    const params = new URLSearchParams({
+      Type: "json",
+      pIndex: "1",
+      pSize: "5",
+      ATPT_OFCDC_SC_CODE: NEIS_OFFICE_CODE,
+      SD_SCHUL_CODE: NEIS_SCHOOL_CODE,
+      MLSV_YMD: dateKey,
+    });
+    const controller = new AbortController();
+    fetch(`https://open.neis.go.kr/hub/mealServiceDietInfo?${params}`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`NEIS ${response.status}`);
+        return response.json() as Promise<unknown>;
+      })
+      .then((data) => {
+        const meal = readMealResponse(data);
+        setMealState(meal ? { status: "ready", meal } : { status: "empty" });
+        try {
+          const cacheRow = meal ? {
+            MLSV_YMD: meal.date,
+            DDISH_NM: meal.dishes.join("<br/>"),
+            CAL_INFO: meal.calories,
+          } : null;
+          localStorage.setItem(STORAGE_KEYS.mealCache, JSON.stringify({ date: dateKey, savedAt: Date.now(), meal: cacheRow }));
+        } catch {
+          // 급식 캐시는 저장하지 못해도 화면 표시에는 영향이 없습니다.
+        }
+      })
+      .catch((error) => {
+        if ((error as Error).name !== "AbortError") setMealState({ status: "error" });
+      });
+    return () => controller.abort();
+  }, []);
+
+  const mealText = mealState.status === "ready"
+    ? mealState.meal.dishes.join(" · ")
+    : mealState.status === "loading"
+      ? "급식 정보를 불러오는 중…"
+      : mealState.status === "empty"
+        ? "오늘은 등록된 급식이 없습니다."
+        : "급식 정보를 불러오지 못했습니다.";
+
+  return (
+    <section className="meal-bar" aria-label="오늘의 급식" title={mealText}>
+      <div className="meal-label"><span aria-hidden="true">🍽️</span><strong>오늘의 급식</strong><small className="meal-date">{dateLabel}</small></div>
+      <div className="meal-divider" aria-hidden="true" />
+      <p className={`meal-items ${mealState.status}`}>{mealText}</p>
+      {mealState.status === "ready" && mealState.meal.calories && <span className="meal-kcal">{mealState.meal.calories}</span>}
+      <span className="meal-source">나이스</span>
+    </section>
+  );
 }
 
 function useQuickMenuData() {
@@ -232,7 +371,8 @@ function QuickBar() {
   const hasMore = displayed.length > visibleCount || recent.length > 0;
 
   return (
-    <main className="embed-shell">
+    <main className="embed-shell quick-shell">
+      <MealBar />
       <section className="quick-bar" ref={barRef} aria-label="나의 퀵메뉴">
         <div className="brand" title="나의 퀵메뉴"><span aria-hidden="true">★</span><strong>나의 퀵메뉴</strong></div>
         <div className="divider" aria-hidden="true" />
